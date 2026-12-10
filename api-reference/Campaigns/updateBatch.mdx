@@ -6,7 +6,7 @@ api: "PUT /api/call/update-batch/{batchId}"
 
 ## Overview
 
-Update an existing campaign to change its name, calling numbers, calling schedule, retry settings, DNC setting, holiday list or call outcome tracking. You can also add more calls to the campaign in the same request by attaching a CSV file.
+Update an existing campaign to change its name, calling numbers, calling schedule, end date, retry settings, DNC setting, holiday list or the webhooks and other destinations that call outcomes are sent to. You can also add more calls to the campaign in the same request by attaching a CSV file.
 
 The request can be sent in two ways:
 
@@ -49,6 +49,21 @@ curl --location --request PUT 'https://api.weya.live/backend/api/call/update-bat
     "allowedDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
     "retry": 3,
     "delay": 30
+}'
+```
+
+```bash cURL (attach a webhook)
+curl --location --request PUT 'https://api.weya.live/backend/api/call/update-batch/6806382f98da85ec32fac955' \
+  --header 'x-api-key: YOUR_API_KEY' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "pushingCrms": [
+      {
+        "type": "webhook",
+        "schemaId": "6890abc123456789abcdef01",
+        "crmId": "6890abc123456789abcdef01"
+      }
+    ]
 }'
 ```
 
@@ -128,15 +143,25 @@ Delay in **minutes** between attempts to the same contact. Use a value from 5 to
 ID of a holiday list in your organization. Send an empty string or `null` to remove the holiday list.
 </ParamField>
 
-<ParamField body="pushingCrms" type="array[object]">
-Destinations call outcomes are sent to after each call. Replaces the current list. Send an empty array to stop tracking. A webhook or Google Sheet added here receives only calls that end after the update; earlier calls are not sent. Each item has:
+<ParamField body="endDate" type="string">
+Last calling day, as `YYYY-MM-DD` in the campaign's timezone. The campaign ends when that day's calling hours close. Send an empty string or `null` to remove the end date. It can't be a day whose calling hours have already closed, or before the campaign's scheduled start. Not allowed for `inbound` campaigns.
+</ParamField>
 
-- `type` – one of `standard` (HubSpot/Zoho), `custom`, `webhook` or `gsheet`
-- `schemaId` – ID of the form or schema. For `gsheet`, the Google Sheet integration ID.
-- `crmId` – ID of the connection or webhook. For `custom` it must equal `schemaId`; for `gsheet` it is set to `schemaId`.
+<ParamField body="pushingCrms" type="array[object]">
+Where each call's outcome is sent after it ends: webhooks, a Google Sheet or a CRM. This **replaces** the current list, so include every destination you want to keep. Send an empty array to stop sending outcomes. Each item has:
+
+- `type` – `webhook`, `gsheet` or `standard` (HubSpot/Zoho)
+- `schemaId` – for `webhook`, the webhook's `_id` from [Get Webhooks](/api-reference/Webhooks/getWebhooks). For `gsheet`, the Google Sheet integration ID. For `standard`, the CRM form ID.
+- `crmId` – for `webhook`, the same webhook `_id`. For `gsheet`, it is set to `schemaId`. For `standard`, the CRM connection ID.
+
+When you add a webhook or Google Sheet, outcomes of calls that already finished in this campaign are also sent to it, in one batch shortly after the update. Calls that end later are sent as they finish.
 
 A campaign can have at most one Google Sheet, and a Google Sheet already connected to another active campaign can't be added.
 </ParamField>
+
+<Warning>
+Webhook IDs are not checked. An ID that is mistyped or belongs to a deleted webhook is accepted, but no call outcomes are delivered. Copy the `_id` from [Get Webhooks](/api-reference/Webhooks/getWebhooks).
+</Warning>
 
 ### CSV Upload Parameters
 
@@ -254,7 +279,9 @@ Errors return `status: false`, with the reason in `errorMessage`.
   - `Invalid JSON format for …` – a form field that must be a JSON string could not be parsed.
   - `enable DNC must be … in organization settings` – `enableDNC: true` was sent but DNC is not enabled for your organization.
   - `Invalid holidayListId` or `Holiday list not found` – the holiday list ID is malformed or not in your organization.
-  - A `pushingCrms` entry is invalid: `Invalid CRM type`, `Invalid CRM schemaId`, `Invalid CRM crmId`, `Custom CRM crmId must equal schemaId`, more than one Google Sheet, or a Google Sheet already connected to another active campaign.
+  - `This campaign ended on … and can no longer be edited.` – the campaign's end date has passed.
+  - `endDate must be a calendar date in YYYY-MM-DD format`, `endDate … has already passed`, `endDate must be after the campaign's scheduled start` or `An end date applies to outbound campaigns only`.
+  - A `pushingCrms` entry is invalid: `Invalid CRM type`, `Invalid CRM schemaId`, `Invalid CRM crmId`, more than one Google Sheet, or a Google Sheet already connected to another active campaign.
   - `CSV upload is not allowed for inbound batches.`
   - The file is empty, is not CSV or Excel, or has no valid rows.
   - The file has invalid rows and `type` is `"false"`. `data` contains:
@@ -271,7 +298,7 @@ Errors return `status: false`, with the reason in `errorMessage`.
   - `Unauthorized: No API Key OR Token Provided` – the `x-api-key` header was not sent.
 - **404 Not Found**
   - `Batch not found` – no campaign with this ID was created by the user who owns the API key, or it was deleted.
-  - A `pushingCrms` entry points to something that does not exist: `CRM schema not found`, `CRM not found`, `Custom CRM schema not found` or `Google Sheets integration not found`.
+  - A `pushingCrms` entry points to something that does not exist: `CRM schema not found`, `CRM not found` or `Google Sheets integration not found`. Webhook IDs are not checked.
 - **500 Internal Server Error** – Unexpected server error.
 
 <Note>
