@@ -342,7 +342,6 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "file",
                   "userId",
                   "batchName",
                   "callingNumbers",
@@ -351,7 +350,8 @@
                 "properties": {
                   "file": {
                     "type": "string",
-                    "format": "binary"
+                    "format": "binary",
+                    "description": "CSV or Excel file of contacts. Required unless batchType is inbound or batchApi is \"true\"."
                   },
                   "userId": {
                     "type": "string",
@@ -399,7 +399,22 @@
                   },
                   "allowedDays": {
                     "type": "string",
-                    "example": "[1,2,3,4,5]"
+                    "example": "[\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\"]"
+                  },
+                  "batchApi": {
+                    "type": "string",
+                    "description": "\"true\" to create the campaign without a file and add contacts later with addCallsToBatch.",
+                    "example": "false"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "description": "Last calling day, YYYY-MM-DD in the campaign's timezone. The campaign ends when that day's calling hours close. Not allowed for inbound campaigns.",
+                    "example": "2025-05-31"
+                  },
+                  "pushingCrms": {
+                    "type": "string",
+                    "description": "JSON stringified array of {type, schemaId, crmId}. type is webhook, gsheet or standard; for a webhook both IDs are the webhook's _id. Where each call's outcome is sent after it ends. At most one Google Sheet. Webhook IDs are not checked: a mistyped or deleted webhook ID is accepted but nothing is delivered. No webhook is attached by default.",
+                    "example": "[{\"type\":\"webhook\",\"schemaId\":\"6890abc123456789abcdef01\",\"crmId\":\"6890abc123456789abcdef01\"}]"
                   }
                 }
               }
@@ -693,7 +708,8 @@
                   },
                   "timezone": {
                     "type": "string",
-                    "example": "America/New_York"
+                    "example": "America/New_York",
+                    "description": "IANA timezone. Required for outbound and mixed campaigns."
                   },
                   "callingHour": {
                     "type": "object",
@@ -708,19 +724,64 @@
                     "example": {
                       "start": "09:00",
                       "end": "17:00"
-                    }
+                    },
+                    "description": "Daily calling window, HH:MM. start and end can't be equal. Required for outbound and mixed campaigns."
                   },
                   "allowedDays": {
                     "type": "array",
                     "items": {
-                      "type": "number"
+                      "type": "string"
                     },
                     "example": [
-                      1,
-                      2,
-                      3,
-                      4,
-                      5
+                      "Monday",
+                      "Tuesday",
+                      "Wednesday",
+                      "Thursday",
+                      "Friday"
+                    ]
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Last calling day, YYYY-MM-DD in the campaign's timezone. The campaign ends when that day's calling hours close. Not allowed for inbound campaigns.",
+                    "example": "2025-05-31"
+                  },
+                  "pushingCrms": {
+                    "type": "array",
+                    "description": "Where each call's outcome is sent after it ends. At most one Google Sheet. Webhook IDs are not checked: a mistyped or deleted webhook ID is accepted but nothing is delivered. No webhook is attached by default.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "schemaId",
+                        "crmId"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "webhook",
+                            "gsheet",
+                            "standard"
+                          ],
+                          "description": "webhook, gsheet (Google Sheet) or standard (HubSpot/Zoho)."
+                        },
+                        "schemaId": {
+                          "type": "string",
+                          "description": "webhook: the webhook's _id. gsheet: the Google Sheet integration ID. standard: the CRM form ID."
+                        },
+                        "crmId": {
+                          "type": "string",
+                          "description": "webhook: the same webhook _id. gsheet: set to schemaId. standard: the CRM connection ID."
+                        }
+                      }
+                    },
+                    "example": [
+                      {
+                        "type": "webhook",
+                        "schemaId": "6890abc123456789abcdef01",
+                        "crmId": "6890abc123456789abcdef01"
+                      }
                     ]
                   }
                 }

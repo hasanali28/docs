@@ -10,9 +10,13 @@ Create a campaign and add its contacts from a CSV or Excel file in one request. 
 
 An `inbound` campaign takes no file: it only links the calling numbers to the new campaign so incoming calls are recorded on it.
 
+To create an outbound or mixed campaign with no file and add contacts later with [Add Calls to Campaign](/api-reference/Campaigns/addCallsToBatch), send `batchApi="true"`.
+
+To send each call's outcome to your own system, attach a webhook with `pushingCrms`.
+
 ## Prerequisites
 - An API key for your workspace
-- A CSV or Excel file with a `phoneNumber` column and any variables the agent needs (not needed for `inbound`).
+- A CSV or Excel file with a `phoneNumber` column and any variables the agent needs (not needed for `inbound` or `batchApi="true"`).
 - At least one phone number with an outbound agent assigned. All numbers must use agents of the same conversation type.
 
 ## Request
@@ -21,7 +25,11 @@ Your workspace API key. Create one from the profile menu in the dashboard → **
 </ParamField>
 
 <ParamField type="file" formData="file">
-CSV (`.csv`) or Excel (`.xls`, `.xlsx`) file of contacts, with a header row. Required unless `batchType` is `inbound`.
+CSV (`.csv`) or Excel (`.xls`, `.xlsx`) file of contacts, with a header row. Required unless `batchType` is `inbound` or `batchApi` is `"true"`.
+</ParamField>
+
+<ParamField formData="batchApi" type="string">
+Set to `"true"` to create the campaign without a file and add contacts later with [Add Calls to Campaign](/api-reference/Campaigns/addCallsToBatch). Default is `"false"`.
 </ParamField>
 
 <ParamField formData="batchName" type="string" required>
@@ -72,13 +80,31 @@ JSON stringified array of day names. Example: `"[\"Monday\",\"Tuesday\",\"Wednes
 Optional date and time (ISO 8601) to start calling. Leave out to start straight away.
 </ParamField>
 
+<ParamField formData="endDate" type="string">
+Last calling day, as `YYYY-MM-DD` in the campaign's `timezone`. The campaign ends when that day's calling hours close. It can't be a day whose calling hours have already closed, or before `startDate`. Leave out for no end date. Not allowed for `inbound` campaigns.
+</ParamField>
+
 <ParamField formData="holidayListId" type="string">
 ID of a holiday list in your organization. No calls are placed on the dates in that list.
 </ParamField>
 
 <ParamField formData="pushingCrms" type="string">
-JSON stringified array of destinations to send call outcomes to. Each item has `type` (`standard`, `custom`, `webhook` or `gsheet`), `schemaId` and `crmId`. For `custom` and `gsheet`, `crmId` is set to `schemaId`. At most one Google Sheet per campaign. Example: `"[]"`.
+JSON stringified array of where to send each call's outcome after it ends: webhooks, a Google Sheet or a CRM. Leave it out or send `"[]"` for none. Each item has:
+
+- `type` – `webhook`, `gsheet` or `standard` (HubSpot/Zoho)
+- `schemaId` – for `webhook`, the webhook's `_id` from [Get Webhooks](/api-reference/Webhooks/getWebhooks). For `gsheet`, the Google Sheet integration ID. For `standard`, the CRM form ID.
+- `crmId` – for `webhook`, the same webhook `_id`. For `gsheet`, it is set to `schemaId`. For `standard`, the CRM connection ID.
+
+A campaign can have at most one Google Sheet, and a Google Sheet already connected to another active campaign can't be added. Example: `"[{\"type\":\"webhook\",\"schemaId\":\"6890abc123456789abcdef01\",\"crmId\":\"6890abc123456789abcdef01\"}]"`.
 </ParamField>
+
+<Warning>
+Webhook IDs are not checked. An ID that is mistyped or belongs to a deleted webhook is accepted, but no call outcomes are delivered. Copy the `_id` from [Get Webhooks](/api-reference/Webhooks/getWebhooks).
+</Warning>
+
+<Note>
+Unlike the dashboard, the API doesn't attach your organization's default webhook automatically. A campaign created without `pushingCrms` sends call outcomes nowhere. You can add one later with [Update Campaign](/api-reference/Campaigns/updateBatch).
+</Note>
 
 <ParamField formData="confirmReassign" type="string">
 `inbound` campaigns only. Set to `"true"` to move calling numbers that are already active on another inbound campaign to this one. See the `409` error below.
@@ -95,7 +121,8 @@ curl --location 'https://api.weya.live/backend/api/call/upload' \
   --form 'enableDNC="true"' \
   --form 'timezone="America/New_York"' \
   --form 'callingHour="{\"start\":\"09:00\",\"end\":\"17:00\"}"' \
-  --form 'allowedDays="[\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\"]"'
+  --form 'allowedDays="[\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\"]"' \
+  --form 'pushingCrms="[{\"type\":\"webhook\",\"schemaId\":\"6890abc123456789abcdef01\",\"crmId\":\"6890abc123456789abcdef01\"}]"'
 ```
 </RequestExample>
 
@@ -150,7 +177,7 @@ The created campaign. The campaign ID is `data.batch[0]._id`.
 </ResponseField>
 
 <ResponseField name="data.uuid" type="string" required>
-ID of this upload. Pass it as `uuid` to [Start Campaign](/api-reference/Campaigns/startCalling) to start calling these contacts. For `inbound` campaigns there are no contacts to start.
+ID of this upload. Pass it as `uuid` to [Start Campaign](/api-reference/Campaigns/startCalling) to start calling these contacts. For `inbound` campaigns and `batchApi="true"` there are no contacts to start: contacts added later with [Add Calls to Campaign](/api-reference/Campaigns/addCallsToBatch) are queued for calling straight away.
 </ResponseField>
 
 ## Error Handling
@@ -161,12 +188,16 @@ Errors return `status: false`, with the reason in `errorMessage`.
   - `Batch name required`, `Invalid batch type`, `callingNumbers required`, `CSV file required` or `Unsupported file type`.
   - `callHours required` or `Invalid callHours format` – `callingHour` is missing or not in `HH:MM` format.
   - `Invalid input format` – `callingHour`, `callingNumbers`, `allowedDays` or `mandatoryVariables` is not valid JSON.
-  - `Invalid pushingCrms format`, or a `pushingCrms` entry fails validation.
+  - `Invalid pushingCrms format` – `pushingCrms` is not a JSON array, an entry's `type` is not `webhook`, `gsheet` or `standard`, or an entry is missing `schemaId` or `crmId`.
+  - A `pushingCrms` entry fails validation: `Invalid CRM schemaId`, `Invalid CRM crmId`, more than one Google Sheet, or a Google Sheet already connected to another active campaign.
+  - `endDate must be a calendar date in YYYY-MM-DD format`, `endDate … has already passed`, `endDate must be after the campaign's scheduled start` or `An end date applies to outbound campaigns only`.
   - `DNC not enabled for organization`.
   - `Invalid holidayListId` or `Holiday list not found`.
   - `All phoneNumbers must have same agent type` – the numbers' outbound agents have different conversation types.
   - The file is empty or has no valid rows.
-- **404 Not Found** – `Phone(s) not found: …` or `No agent linked to phone …`: a calling number doesn't exist or has no outbound agent.
+- **404 Not Found**
+  - `Phone(s) not found: …` or `No agent linked to phone …`: a calling number doesn't exist or has no outbound agent.
+  - A `pushingCrms` entry points to something that doesn't exist: `CRM schema not found`, `CRM not found` or `Google Sheets integration not found`. Webhook IDs are not checked.
 - **400 Bad Request (invalid rows)** – The file has invalid rows and `type` is `"false"`. `data` contains `code: "INVALID_CSV_ROWS"`, `totalInvalidRows`, `validRows`, `truncated` and `invalidRows` (each `{ rowNumber, phoneNumber, reason }`). Fix the rows, or resend with `type="true"` to skip them.
 - **401 Unauthorized** – Missing or invalid API key.
 - **409 Conflict** – `inbound` campaigns only. A calling number is already active on another inbound campaign. `data.requiresConfirmation` is `true` and `data.conflicts` lists each number as `{ phoneId, phoneNumber, currentBatchId, currentBatchName }`. Resend with `confirmReassign="true"` to move them.

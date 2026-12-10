@@ -98,6 +98,11 @@ Errors return `status: false`, with the reason in `errorMessage`.
 
 <Check>
 
-After creating a webhook, add it to a campaign with `pushingCrms: [{ "type": "webhook", "crmId": "<webhook _id>", "schemaId": "<webhook _id>" }]` when creating or updating the campaign. Calls that ended before the webhook was added are not sent.
+After creating a webhook, attach it to a campaign with `pushingCrms: [{ "type": "webhook", "schemaId": "<webhook _id>", "crmId": "<webhook _id>" }]`. Both IDs are the webhook's `_id`. You can attach it when you:
+
+- create a campaign with [Create Campaign](/api-reference/Campaigns/createBatch) or [Upload Campaign CSV](/api-reference/Campaigns/uploadCSV)
+- change an existing campaign with [Update Campaign](/api-reference/Campaigns/updateBatch). Calls that already finished in that campaign are also sent to the webhook, shortly after the update.
+
+The API doesn't attach a webhook to new campaigns by default, and it doesn't check webhook IDs: an ID that is wrong or belongs to a deleted webhook is accepted, but nothing is delivered.
 
 </Check>
