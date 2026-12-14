@@ -1,0 +1,235 @@
+---
+title: "Get UCC Complaint"
+description: "Get one UCC complaint with its call, proof uploads and timeline."
+api: "GET /api/ucc/complaints/{ref}"
+---
+
+## Overview
+
+Get one of your organization's UCC complaints by its reference. The response includes everything [List UCC Complaints](/api-reference/UCC/getUccComplaints) returns, plus:
+
+- the call the complaint is about, with its recording and transcript
+- the range of opt-in dates your proof can show
+- every proof upload
+- the complaint's timeline
+
+## Prerequisites
+
+- An API key for your workspace. The key's owner needs **view** access to Phone Numbers.
+
+## Request
+
+<ParamField header="x-api-key" type="string" required>
+Your workspace API key. Create one from the profile menu in the dashboard → **API Keys**.
+</ParamField>
+
+<ParamField path="ref" type="string" required>
+The complaint's `reference_id`, for example `PUCC-2026-990000051`.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl --location 'https://api.weya.live/backend/api/ucc/complaints/PUCC-2026-990000051' \
+  --header 'x-api-key: YOUR_API_KEY'
+```
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+```json 200 OK
+{
+  "status": true,
+  "code": 200,
+  "message": "Complaint fetched",
+  "errorMessage": null,
+  "data": {
+    "reference_id": "PUCC-2026-990000051",
+    "status": "rejected",
+    "label": "rejected",
+    "overdue": false,
+    "days_until_due": 1,
+    "to_number": "+919876543210",
+    "from_number": "+918045678901",
+    "initiation_date": "2026-12-09",
+    "complaint_date": "2026-12-10",
+    "due_at": "2026-12-15T18:29:59.999Z",
+    "complaint_category": "Banking/Insurance/Financial Products/Credit Card",
+    "rejection_reason": "The consent date is older than 6 months",
+    "call_uuid": "7a1c2e9b-3f4d-4b8e-9c21-5d6f7a8b9c0d",
+    "org_id": "64e5f12345abcdef12345678",
+    "batch_id": "64e5f12345abcdef87654321",
+    "attribution": "call",
+    "dnc_added_at": "2026-12-10T06:12:44.120Z",
+    "plivo_updated_at": "2026-12-12T09:41:10.000Z",
+    "latest_submission": {
+      "state": "sent",
+      "send_error": null,
+      "created_at": "2026-12-11T05:20:31.402Z"
+    },
+    "org_name": "Acme Finance",
+    "campaign_name": "December EMI Reminders",
+    "opt_in_window": {
+      "earliest": "2026-06-10",
+      "latest": "2026-12-09"
+    },
+    "opt_in_proof_url": "https://...",
+    "call": {
+      "log_id": "3c9f1b2a-8d7e-4f6a-9b0c-1d2e3f4a5b6c",
+      "call_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "batch_id": "64e5f12345abcdef87654321",
+      "attempt": 1,
+      "status": "completed",
+      "duration": 74,
+      "started_at": "2026-12-09T08:02:15.000Z",
+      "recording_url": "https://...",
+      "transcription": "Agent: Hello, am I speaking with ...",
+      "transcription_json": [],
+      "summary": "The customer said they had not asked to be called.",
+      "call_outcome": "not_interested",
+      "hangup_source": "user",
+      "hangup_reason": "normal_clearing"
+    },
+    "call_lookup": "matched",
+    "submissions": [
+      {
+        "id": "5f0e8a7b-2c1d-4e3f-8a9b-0c1d2e3f4a5b",
+        "reference_id": "PUCC-2026-990000051",
+        "org_id": "64e5f12345abcdef12345678",
+        "uploaded_by_user_id": "64e5f12345abcdef11111111",
+        "uploaded_by_weya": false,
+        "file_name": "consent_form.pdf",
+        "mime_type": "application/pdf",
+        "size_bytes": 184320,
+        "opt_in_date": "2026-05-02",
+        "confirmed_logo": true,
+        "confirmed_number": true,
+        "state": "sent",
+        "send_error": null,
+        "plivo_response": { "message": "proof submitted", "status": "in_review" },
+        "sent_at": "2026-12-11T05:20:33.118Z",
+        "created_at": "2026-12-11T05:20:31.402Z",
+        "updated_at": "2026-12-11T05:20:33.118Z",
+        "uploaded_by": "ops@acmefinance.com"
+      }
+    ],
+    "events": [
+      {
+        "id": "1042",
+        "kind": "attributed",
+        "plivo_status": "pending",
+        "actor": null,
+        "created_at": "2026-12-10T06:12:43.870Z",
+        "payload": { "attribution": "call" }
+      },
+      {
+        "id": "1043",
+        "kind": "dnc",
+        "plivo_status": null,
+        "actor": null,
+        "created_at": "2026-12-10T06:12:44.120Z",
+        "payload": { "already_listed": false }
+      },
+      {
+        "id": "1101",
+        "kind": "submitted",
+        "plivo_status": "in_review",
+        "actor": "ops@acmefinance.com",
+        "created_at": "2026-12-11T05:20:33.200Z",
+        "payload": {}
+      },
+      {
+        "id": "1188",
+        "kind": "status_change",
+        "plivo_status": "rejected",
+        "actor": null,
+        "created_at": "2026-12-12T09:41:12.004Z",
+        "payload": { "from": "in_review", "to": "rejected" }
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+Every field from [List UCC Complaints](/api-reference/UCC/getUccComplaints) is included, with the same meaning. The extra fields are:
+
+<ResponseField name="data.batch_id" type="string">
+Campaign the call belonged to. Taken from the call when the complaint itself has no campaign.
+</ResponseField>
+
+<ResponseField name="data.org_name" type="string">
+Your organization's name.
+</ResponseField>
+
+<ResponseField name="data.campaign_name" type="string">
+Name of the campaign in `batch_id`, if any.
+</ResponseField>
+
+<ResponseField name="data.opt_in_window" type="object" required>
+The range of opt-in dates (`YYYY-MM-DD`) a proof is accepted with:
+
+- `earliest` – 6 months before `complaint_date`. The telephony provider rejects older consent.
+- `latest` – the call date (`initiation_date`), or `complaint_date` if the call date is unknown. Consent given after the call doesn't cover it.
+
+[Submit UCC Opt-in Proof](/api-reference/UCC/submitUccProof) refuses an `optInDate` outside this range.
+</ResponseField>
+
+<ResponseField name="data.opt_in_proof_url" type="string">
+Link to the last proof the telephony provider received, if any.
+</ResponseField>
+
+<ResponseField name="data.call" type="object">
+The call the complaint is about, or `null` if there is none to show (see `call_lookup`):
+
+- `log_id`, `call_id`, `batch_id` – the call log, call and campaign IDs.
+- `attempt` – which attempt to this contact it was, starting at 1.
+- `status`, `duration` (seconds), `started_at`, `call_outcome`, `hangup_source`, `hangup_reason`.
+- `summary` – the call summary, if one was generated.
+- `recording_url`, `transcription`, `transcription_json` – the recording and transcript. They are `null` unless the API key's owner can view recordings. `recording_url` is also `null` unless the owner can download recordings. When it's withheld, `has_recording: true` is added.
+</ResponseField>
+
+<ResponseField name="data.call_lookup" type="string" required>
+Whether the call was found:
+
+- `matched` – the call is in `call`.
+- `no_call_id` – the telephony provider sent no call ID with the complaint.
+- `not_found` – no Weya call has that ID.
+- `other_org` – the call belongs to another organization, so it isn't shown.
+</ResponseField>
+
+<ResponseField name="data.submissions" type="array[object]" required>
+Every proof upload, newest first:
+
+- `id` – upload ID.
+- `file_name`, `mime_type`, `size_bytes` – the uploaded file. Weya doesn't keep the file itself.
+- `opt_in_date` – the opt-in date the uploader entered (`YYYY-MM-DD`).
+- `confirmed_logo`, `confirmed_number` – the uploader confirmed the document shows your business logo or name and the complainant's number.
+- `state` – `sending` (in progress), `sent` (the telephony provider received it) or `failed`.
+- `send_error` – why a `failed` upload failed.
+- `plivo_response` – the telephony provider's reply to the upload.
+- `uploaded_by_user_id`, `uploaded_by` – who uploaded it. `uploaded_by_weya` is `true` when Weya support uploaded it for you.
+- `sent_at`, `created_at`, `updated_at` – ISO 8601 timestamps.
+</ResponseField>
+
+<ResponseField name="data.events" type="array[object]" required>
+The complaint's timeline, with `id`, `kind`, `plivo_status`, `actor` (who did it, if a person), `created_at` and `payload`. `kind` is one of:
+
+- `attributed` – the complaint was matched to your organization (`payload.attribution`).
+- `dnc` – the complainant was added to your DNC list. `payload.already_listed` is `true` if they were already on it.
+- `callback` or `status_change` – the telephony provider changed the status (`payload.from` → `payload.to`).
+- `submitted` – proof was uploaded.
+- `send_failed` – an upload failed (`payload.error`).
+- `assigned` – Weya support assigned the complaint to your organization.
+- `email_sent` – an email about the complaint was sent (`payload.email_type`: `proof_needed`, `proof_reminder` or `proof_rejected`). `payload.automatic` is `true` for scheduled emails.
+</ResponseField>
+
+## Error Handling
+
+Errors return `status: false`, with the reason in `errorMessage`.
+
+- **400 Bad Request** – `ref` is over 64 characters.
+- **401 Unauthorized** – Missing or invalid API key.
+- **403 Forbidden** – The API key's owner doesn't have view access to Phone Numbers.
+- **404 Not Found** – `Complaint not found`: the reference doesn't exist or belongs to another organization.
+- **500 Internal Server Error** – Unexpected server error.

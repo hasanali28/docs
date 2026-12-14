@@ -190,6 +190,15 @@
           ]
         },
         {
+          "group": "UCC Complaints",
+          "pages": [
+            "api-reference/UCC/getUccComplaints",
+            "api-reference/UCC/getUccSummary",
+            "api-reference/UCC/getUccComplaintById",
+            "api-reference/UCC/submitUccProof"
+          ]
+        },
+        {
           "group": "Holiday Lists",
           "pages": [
             "api-reference/HolidayLists/getHolidayLists",

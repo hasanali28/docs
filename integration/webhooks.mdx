@@ -54,8 +54,8 @@ A webhook is a URL registered once for your organization and then attached to th
 
 ```json Example payload
 {
-  "call_id": "6a1f0c2e9b8d7a6f5e4d3c2b",
-  "request_uuid": "b0c1d2e3-f4a5-6789-abcd-ef0123456789",
+  "call_id": "814f76fa-5c67-432b-b1e8-84a75dd84c61",
+  "request_uuid": "2b574ffa-8c62-4cde-84a8-fb740a517e35",
   "batch_id": "64e5f12345abcdef98765432",
   "agent_id": "686ab1234567890abcdef456",
   "campaign_channel": "voice",
@@ -64,16 +64,19 @@ A webhook is a URL registered once for your organization and then attached to th
   "call_direction": "outbound",
   "callStatus": "completed",
   "call_outcome": "Promise to pay",
-  "call_started_at": "2026-11-19T10:32:05+05:30",
+  "call_started_at": "2026-11-19T10:32:05.504141+05:30",
   "duration": 94,
   "recordingUrl": "https://...",
   "call_analysis": [
-    { "metric_name": "Promise date", "metric_value": "2026-12-05" }
+    { "data_type": "timestamp", "metric_name": "Promise date", "metric_value": "2026-12-05" },
+    { "data_type": "boolean", "metric_name": "x_weya_voicemail_detected", "metric_value": false },
+    { "data_type": "boolean", "metric_name": "x_weya_was_callback_requested", "metric_value": false },
+    { "data_type": "timestamp", "metric_name": "x_weya_callback_time", "metric_value": "" }
   ],
   "lead_data": { "customer_name": "Asha", "amount_due": "4500" },
   "next_attempt_after": "",
-  "is_expired": false,
-  "expired_reason": "",
+  "is_expired": true,
+  "expired_reason": "Max Attempts Reached",
   "initial_lead_data": { "_notice": "deprecated — Weya webhooks no longer send initial_lead_data; use lead_data instead" }
 }
 ```
@@ -131,11 +134,15 @@ A webhook is a URL registered once for your organization and then attached to th
 </ResponseField>
 
 <ResponseField name="call_analysis" type="array[object]">
-  One entry per [post-call metric](/single-prompt/step4) defined on the agent, each with `metric_name` and `metric_value`.
+  One entry per [post-call metric](/single-prompt/step4) defined on the agent, plus weya's built-in metrics. Each entry has:
+
+  - `metric_name` – the metric's name. Built-in metrics start with `x_weya_`, for example `x_weya_voicemail_detected`, `x_weya_ivr_detected`, `x_weya_dnc_classified`, `x_weya_was_callback_requested` and `x_weya_callback_time`.
+  - `data_type` – the metric's type, for example `boolean` or `timestamp`.
+  - `metric_value` – the value, typed to match `data_type`: a `boolean` metric is `true` or `false`, not a string. A value that wasn't determined is an empty string.
 </ResponseField>
 
 <ResponseField name="lead_data" type="object">
-  The contact's variables, as uploaded: the columns of your CSV or the fields you sent in `callData`.
+  The contact's variables, as uploaded: the columns of your CSV or the fields you sent in `callData`. For an inbound call with no uploaded contact data, it holds only the caller's `phoneNumber`.
 </ResponseField>
 
 <ResponseField name="next_attempt_after" type="string">
@@ -144,6 +151,10 @@ A webhook is a URL registered once for your organization and then attached to th
 
 <ResponseField name="is_expired" type="boolean">
   `true` when weya will make no further attempts to this contact. `expired_reason` says why.
+</ResponseField>
+
+<ResponseField name="expired_reason" type="string">
+  Why no further attempts will be made, for example `Max Attempts Reached`. Empty while `is_expired` is `false`.
 </ResponseField>
 
 <ResponseField name="initial_lead_data" type="object" deprecated>
