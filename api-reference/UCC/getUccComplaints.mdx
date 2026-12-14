@@ -1,0 +1,201 @@
+---
+title: "List UCC Complaints"
+description: "List the TRAI UCC complaints raised against your organization's India phone numbers."
+api: "GET /api/ucc/complaints"
+---
+
+## Overview
+
+In India, a person who gets a commercial call they didn't consent to can file an Unsolicited Commercial Communication (UCC) complaint with their telecom operator. TRAI rules require the caller to answer each complaint with **proof of opt-in** within **5 days**. Complaints that go unanswered can get your calling numbers blocked or suspended. Repeated violations can get your business blacklisted on every Indian operator for a year.
+
+Weya receives these complaints from the telephony provider and matches each one to the organization that made the call. It matches by the call itself, or by the calling number when only one organization uses it. This endpoint lists your organization's complaints. Complaints Weya couldn't match to an organization appear here only once Weya support assigns them to you.
+
+When a complaint arrives, Weya automatically adds the complainant to your organization's [DNC list](/api-reference/DNC/getDNCList), so they aren't called again. TRAI treats calling a complainant again as a violation, even if you have their consent.
+
+To answer a complaint, upload the proof with [Submit UCC Opt-in Proof](/api-reference/UCC/submitUccProof).
+
+## Prerequisites
+
+- An API key for your workspace. The key's owner needs **view** access to Phone Numbers.
+
+## Request
+
+<ParamField header="x-api-key" type="string" required>
+Your workspace API key. Create one from the profile menu in the dashboard → **API Keys**.
+</ParamField>
+
+<ParamField query="filter" type="string" default="needs_action">
+Which complaints to return:
+
+- `needs_action` – waiting for proof: `pending` and `rejected` complaints, soonest deadline first.
+- `in_review` – proof uploaded and being reviewed by the telephony provider, soonest deadline first.
+- `closed` – proof accepted, most recently updated first.
+- `all` – every complaint, soonest deadline first.
+</ParamField>
+
+<ParamField query="search" type="string">
+Text matched against the complaint reference, ignoring case. If it contains 3 or more digits, it also matches the complainant number and the calling number. Partial matches are returned. Up to 100 characters.
+</ParamField>
+
+<ParamField query="page" type="integer" default="1">
+Page number.
+</ParamField>
+
+<ParamField query="limit" type="integer" default="20">
+Number of complaints per page, from 1 to 100. Larger values return 100.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl --location 'https://api.weya.live/backend/api/ucc/complaints?filter=needs_action&page=1&limit=20' \
+  --header 'x-api-key: YOUR_API_KEY'
+```
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+```json 200 OK
+{
+  "status": true,
+  "code": 200,
+  "message": "Complaints fetched",
+  "errorMessage": null,
+  "data": {
+    "complaints": [
+      {
+        "reference_id": "PUCC-2026-990000051",
+        "status": "pending",
+        "label": "needs_proof",
+        "overdue": false,
+        "days_until_due": 1,
+        "to_number": "+919876543210",
+        "from_number": "+918045678901",
+        "initiation_date": "2026-12-09",
+        "complaint_date": "2026-12-10",
+        "due_at": "2026-12-15T18:29:59.999Z",
+        "complaint_category": "Banking/Insurance/Financial Products/Credit Card",
+        "rejection_reason": null,
+        "call_uuid": "7a1c2e9b-3f4d-4b8e-9c21-5d6f7a8b9c0d",
+        "org_id": "64e5f12345abcdef12345678",
+        "batch_id": "64e5f12345abcdef87654321",
+        "attribution": "call",
+        "dnc_added_at": "2026-12-10T06:12:44.120Z",
+        "plivo_updated_at": "2026-12-10T06:10:02.000Z",
+        "latest_submission": null
+      }
+    ],
+    "pagination": {
+      "total": 1,
+      "page": 1,
+      "limit": 20,
+      "totalPages": 1,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+</ResponseExample>
+
+<ResponseField name="data.complaints" type="array[object]" required>
+The complaints on this page.
+</ResponseField>
+
+<ResponseField name="data.complaints[].reference_id" type="string" required>
+The complaint's reference, for example `PUCC-2026-990000051`. Use it to get the complaint with [Get UCC Complaint](/api-reference/UCC/getUccComplaintById) and to upload proof.
+</ResponseField>
+
+<ResponseField name="data.complaints[].status" type="string" required>
+The telephony provider's status for the complaint:
+
+- `pending` – waiting for proof.
+- `in_review` – proof uploaded and under review.
+- `rejected` – the proof was rejected. See `rejection_reason`, then upload new proof before the deadline.
+- `accepted` – the proof was accepted. Nothing more to do.
+</ResponseField>
+
+<ResponseField name="data.complaints[].label" type="string" required>
+The status as the dashboard shows it: `needs_proof` (`pending`), `plivo_reviewing` (`in_review`), `rejected` or `accepted`.
+</ResponseField>
+
+<ResponseField name="data.complaints[].overdue" type="boolean" required>
+`true` when the complaint still needs proof (`pending` or `rejected`) and its deadline has passed.
+</ResponseField>
+
+<ResponseField name="data.complaints[].days_until_due" type="integer" required>
+Whole days from today to the deadline, counted on the India (IST) calendar. `0` means it's due today. A negative number means it's overdue.
+</ResponseField>
+
+<ResponseField name="data.complaints[].to_number" type="string" required>
+The complainant's phone number. Sent in full only when the API key's owner has permission to view full phone numbers. Otherwise the last 5 digits are replaced with `x`, for example `+9198765xxxxx`.
+</ResponseField>
+
+<ResponseField name="data.complaints[].from_number" type="string" required>
+Your calling number the complaint is about.
+</ResponseField>
+
+<ResponseField name="data.complaints[].initiation_date" type="string">
+Date of the call the complaint is about (`YYYY-MM-DD`), if known.
+</ResponseField>
+
+<ResponseField name="data.complaints[].complaint_date" type="string" required>
+Date the complaint was registered, on the IST calendar (`YYYY-MM-DD`).
+</ResponseField>
+
+<ResponseField name="data.complaints[].due_at" type="string" required>
+Deadline for proof (ISO 8601): the end of the day (IST), 5 calendar days after `complaint_date`.
+</ResponseField>
+
+<ResponseField name="data.complaints[].complaint_category" type="string">
+Category the complainant chose, for example `Banking/Insurance/Financial Products/Credit Card`.
+</ResponseField>
+
+<ResponseField name="data.complaints[].rejection_reason" type="string">
+Why the last proof was rejected, for example `The consent date is older than 6 months`. Set only while `status` is `rejected`.
+</ResponseField>
+
+<ResponseField name="data.complaints[].call_uuid" type="string">
+The telephony provider's ID for the call, if the complaint could be matched to one.
+</ResponseField>
+
+<ResponseField name="data.complaints[].org_id" type="string" required>
+Your organization ID.
+</ResponseField>
+
+<ResponseField name="data.complaints[].batch_id" type="string">
+Campaign the call belonged to, if the complaint was matched to a call.
+</ResponseField>
+
+<ResponseField name="data.complaints[].attribution" type="string" required>
+How the complaint was matched to your organization:
+
+- `call` – by the call.
+- `number` – by the calling number, which only your organization uses.
+- `manual` – assigned to you by Weya support.
+</ResponseField>
+
+<ResponseField name="data.complaints[].dnc_added_at" type="string">
+When the complainant was added to your DNC list (ISO 8601).
+</ResponseField>
+
+<ResponseField name="data.complaints[].plivo_updated_at" type="string">
+When the telephony provider last updated the complaint (ISO 8601).
+</ResponseField>
+
+<ResponseField name="data.complaints[].latest_submission" type="object">
+The most recent proof upload, or `null` if there is none: `state` (`sending`, `sent` or `failed`), `send_error` (why a `failed` upload failed) and `created_at`.
+</ResponseField>
+
+<ResponseField name="data.pagination" type="object" required>
+Pagination details: `total`, `page`, `limit`, `totalPages`, `hasNextPage` and `hasPrevPage`.
+</ResponseField>
+
+## Error Handling
+
+Errors return `status: false`, with the reason in `errorMessage`.
+
+- **400 Bad Request** – `filter` isn't one of the values above, `search` is over 100 characters, or `page` or `limit` isn't a whole number.
+- **401 Unauthorized** – Missing or invalid API key.
+- **403 Forbidden** – The API key's owner doesn't have view access to Phone Numbers.
+- **500 Internal Server Error** – Unexpected server error.

@@ -1,0 +1,127 @@
+---
+title: "Submit UCC Opt-in Proof"
+description: "Upload proof that a complainant consented to your calls, to answer a UCC complaint."
+api: "POST /api/ucc/complaints/{ref}/proof"
+---
+
+## Overview
+
+Answer a UCC complaint by uploading proof that the complainant agreed to be called. Weya checks the file and the opt-in date, then sends the file straight to the telephony provider for review. Weya doesn't keep a copy.
+
+You have **5 days** from the complaint date to upload proof. The deadline is the complaint's `due_at`. If the proof is rejected, upload new proof before the same deadline.
+
+The proof must show all three of these, or it will be rejected in review:
+
+1. **Your business logo or name**, so the caller can be identified.
+2. **The date of opt-in**, no more than 6 months before the complaint date and no later than the call.
+3. **The complainant's phone number**, exactly the number that complained.
+
+<Note>
+A successful upload isn't an accepted proof. The complaint moves to `in_review`, and the telephony provider then accepts or rejects it. Check the result with [Get UCC Complaint](/api-reference/UCC/getUccComplaintById). A rejected proof has its reason in `rejection_reason`.
+</Note>
+
+## Prerequisites
+
+- An API key for your workspace. The key's owner needs **edit** access to Phone Numbers.
+- A complaint in `pending` or `rejected` status. Find them with [List UCC Complaints](/api-reference/UCC/getUccComplaints) and `filter=needs_action`.
+- The proof document as a PDF, PNG or JPEG file of 10 MB or less.
+
+## Request
+
+<ParamField header="x-api-key" type="string" required>
+Your workspace API key. Create one from the profile menu in the dashboard → **API Keys**.
+</ParamField>
+
+<ParamField path="ref" type="string" required>
+The complaint's `reference_id`, for example `PUCC-2026-990000051`.
+</ParamField>
+
+<ParamField formData="file" type="file" required>
+The proof document: one PDF, PNG or JPEG file of up to 10 MB. The type is checked from the file's content, not its name.
+</ParamField>
+
+<ParamField formData="optInDate" type="string" required>
+Date the complainant opted in, as `YYYY-MM-DD`. It must be inside the complaint's `opt_in_window` from [Get UCC Complaint](/api-reference/UCC/getUccComplaintById): no more than 6 months before the complaint date, and no later than the call date.
+</ParamField>
+
+<ParamField formData="confirmedLogo" type="string" required>
+Send `"true"` to confirm the document shows your business logo or name.
+</ParamField>
+
+<ParamField formData="confirmedNumber" type="string" required>
+Send `"true"` to confirm the document shows the complainant's phone number.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl --location 'https://api.weya.live/backend/api/ucc/complaints/PUCC-2026-990000051/proof' \
+  --header 'x-api-key: YOUR_API_KEY' \
+  --form 'file=@"/path/to/consent_form.pdf"' \
+  --form 'optInDate="2026-09-14"' \
+  --form 'confirmedLogo="true"' \
+  --form 'confirmedNumber="true"'
+```
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+```json 201 Created
+{
+  "status": true,
+  "code": 201,
+  "message": "Proof submitted to telephony",
+  "errorMessage": null,
+  "data": {
+    "submission": {
+      "id": "5f0e8a7b-2c1d-4e3f-8a9b-0c1d2e3f4a5b",
+      "reference_id": "PUCC-2026-990000051",
+      "org_id": "64e5f12345abcdef12345678",
+      "uploaded_by_user_id": "64e5f12345abcdef11111111",
+      "uploaded_by_weya": false,
+      "file_name": "consent_form.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 184320,
+      "opt_in_date": "2026-09-14T00:00:00.000Z",
+      "confirmed_logo": true,
+      "confirmed_number": true,
+      "state": "sent",
+      "send_error": null,
+      "plivo_response": { "message": "proof submitted", "status": "in_review" },
+      "sent_at": "2026-12-14T07:02:11.530Z",
+      "created_at": "2026-12-14T07:02:09.871Z",
+      "updated_at": "2026-12-14T07:02:11.530Z"
+    },
+    "status": "in_review"
+  }
+}
+```
+</ResponseExample>
+
+<ResponseField name="data.status" type="string" required>
+The complaint's new status, normally `in_review`.
+</ResponseField>
+
+<ResponseField name="data.submission" type="object" required>
+The upload record. `state` is `sent`. The other fields are described under `submissions` in [Get UCC Complaint](/api-reference/UCC/getUccComplaintById). Here `opt_in_date` is a full ISO 8601 timestamp at midnight UTC.
+</ResponseField>
+
+## Error Handling
+
+Errors return `status: false`, with the reason in `errorMessage`.
+
+- **400 Bad Request**
+  - `optInDate` isn't in `YYYY-MM-DD` format, or `confirmedLogo` or `confirmedNumber` isn't `"true"`.
+  - `Attach the proof document` – no file was sent in the `file` field.
+  - `File exceeds the 10MB per-file limit` or `The file must be 10 MB or less`.
+  - `The proof must be a PDF, PNG or JPEG file`.
+  - `Unexpected file field: …` – the file was sent under a name other than `file`. Send exactly one file.
+  - `Opt-in date must be on or after …` or `Opt-in date must be on or before …` – `optInDate` is outside the complaint's `opt_in_window`.
+  - `This complaint is not waiting for proof` – the complaint is `in_review` or `accepted`.
+  - `Telephony already shows this complaint as …` – the complaint's status changed at the telephony provider since you last read it.
+  - `A proof for this complaint is already being uploaded` – another upload for the same complaint is in progress. Wait and try again.
+  - `Telephony refused the proof: …` or `Could not read the complaint from telephony: …` – the telephony provider returned an error. The upload is recorded as `failed`.
+- **401 Unauthorized** – Missing or invalid API key.
+- **403 Forbidden** – The API key's owner doesn't have edit access to Phone Numbers.
+- **404 Not Found** – `Complaint not found`: the reference doesn't exist or belongs to another organization.
+- **500 Internal Server Error** – Unexpected server error.

@@ -1,0 +1,87 @@
+---
+title: "Get UCC Complaint Summary"
+description: "Get counts of your organization's UCC complaints by status and deadline."
+api: "GET /api/ucc/complaints/summary"
+---
+
+## Overview
+
+Get counts of your organization's UCC complaints: how many need proof, how many are overdue or due soon, and when the next deadline is. Use it to raise an alert before a deadline is missed. To get the complaints themselves, use [List UCC Complaints](/api-reference/UCC/getUccComplaints).
+
+## Prerequisites
+
+- An API key for your workspace. The key's owner needs **view** access to Phone Numbers.
+
+## Request
+
+<ParamField header="x-api-key" type="string" required>
+Your workspace API key. Create one from the profile menu in the dashboard → **API Keys**.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl --location 'https://api.weya.live/backend/api/ucc/complaints/summary' \
+  --header 'x-api-key: YOUR_API_KEY'
+```
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+```json 200 OK
+{
+  "status": true,
+  "code": 200,
+  "message": "Summary fetched",
+  "errorMessage": null,
+  "data": {
+    "needs_proof": 2,
+    "rejected": 1,
+    "plivo_reviewing": 1,
+    "actionable": 3,
+    "overdue": 0,
+    "due_within_48h": 1,
+    "next_due_at": "2026-12-15T18:29:59.999Z",
+    "next_due_in_days": 1
+  }
+}
+```
+</ResponseExample>
+
+<ResponseField name="data.needs_proof" type="integer" required>
+Complaints in `pending` status, waiting for their first proof.
+</ResponseField>
+
+<ResponseField name="data.rejected" type="integer" required>
+Complaints whose proof was rejected and need new proof.
+</ResponseField>
+
+<ResponseField name="data.plivo_reviewing" type="integer" required>
+Complaints in `in_review` status, with proof being reviewed.
+</ResponseField>
+
+<ResponseField name="data.actionable" type="integer" required>
+Complaints you need to act on: `needs_proof` + `rejected`.
+</ResponseField>
+
+<ResponseField name="data.overdue" type="integer" required>
+Complaints you need to act on whose deadline has passed.
+</ResponseField>
+
+<ResponseField name="data.due_within_48h" type="integer" required>
+Complaints you need to act on whose deadline is in the next 48 hours.
+</ResponseField>
+
+<ResponseField name="data.next_due_at" type="string">
+The nearest deadline that hasn't passed among complaints you need to act on (ISO 8601). `null` if there is none.
+</ResponseField>
+
+<ResponseField name="data.next_due_in_days" type="integer">
+Whole days until `next_due_at`, counted on the India (IST) calendar. `0` means it's due today. `null` if there is no upcoming deadline.
+</ResponseField>
+
+## Error Handling
+
+- **401 Unauthorized** – Missing or invalid API key.
+- **403 Forbidden** – The API key's owner doesn't have view access to Phone Numbers.
+- **500 Internal Server Error** – Unexpected server error.
