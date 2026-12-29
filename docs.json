@@ -63,7 +63,8 @@
           {
             "group": "Phone numbers",
             "pages": [
-              "phonenumbers/addphonenumber"
+              "phonenumbers/addphonenumber",
+            "phonenumbers/ucc-complaints"
             ]
           },
           {

@@ -1,0 +1,135 @@
+---
+title: "Handle UCC complaints on your India phone numbers"
+sidebarTitle: "UCC complaints"
+description: "What a TRAI UCC complaint is, what weya does when one arrives, and how to answer it with proof of opt-in before the 5-day deadline."
+keywords:
+  - "ucc"
+  - "trai"
+  - "unsolicited commercial communication"
+  - "spam complaint"
+  - "opt-in proof"
+  - "consent"
+  - "dlt"
+  - "india"
+icon: "shield-exclamation"
+---
+
+In India, anyone who gets a commercial call they didn't agree to can report it to their telecom operator as **Unsolicited Commercial Communication (UCC)**. TRAI rules require the business that called to answer every complaint with **proof that the person opted in**, within **5 days**. Complaints left unanswered can get your calling numbers blocked, and repeated violations can get your business blacklisted on every Indian operator.
+
+weya receives these complaints for your India numbers, shows them in the dashboard, emails you about them, and lets you upload the proof from the dashboard or the API.
+
+## What weya does when a complaint arrives
+
+1. **Matches it to your organization.** weya matches the complaint by the call it's about, or by your calling number if only your organization uses that number. If no match is found, weya support assigns the complaint to the right organization.
+2. **Adds the complainant to your Do Not Call list**, so no campaign calls them again. TRAI treats calling a complainant again as a violation in itself, even if you have their consent. You don't need to do this yourself.
+3. **Tells you.** The complaint appears under **Phone Numbers → UCC Complaints**, and the dashboard shows a **UCC complaints** alert. The alert turns red when a complaint is overdue or due within 48 hours.
+4. **Emails you** when the complaint arrives, 2 days before the deadline, on the deadline day, and if your proof is rejected. Emails go to your organization's Owner, or the first Admin if there's no Owner. The other Admins and the addresses under **Settings → Organization → Report Recipients** and **Report BCC** get a blind copy.
+
+<Warning>
+  The deadline is the end of the day (India time) **5 calendar days after the complaint date**, not 5 business days. Not getting an email doesn't extend the deadline. Check the **UCC Complaints** tab regularly.
+</Warning>
+
+## What the proof must show
+
+Upload **one document** (a PDF, PNG or JPEG of up to 10 MB) that shows all three of these:
+
+1. **Your business logo or name**, so the caller can be identified.
+2. **The date the customer opted in.** It must be no more than **6 months before the complaint date** and **no later than the call**. Older consent is rejected.
+3. **The complainant's phone number**, exactly the number that complained.
+
+A good proof is a record from your own systems: a signed consent form, a screenshot of a website or app opt-in with its timestamp, a CRM record of the consent, or a WhatsApp or SMS opt-in confirmation.
+
+<Frame caption="A sample opt-in proof, with the three required elements marked. It's an illustration only: submit your own consent record.">
+  <img src="/images/ucc/sample-opt-in-proof.png" alt="Sample customer consent record with the weya.ai logo and name. It shows the logo and name, a consent date of 14 Sep 2026 and the mobile number +91 90000 00001, each marked with a numbered callout and watermarked SAMPLE." />
+</Frame>
+
+Proof is usually rejected for one of these reasons:
+
+- The consent date is more than 6 months before the complaint date.
+- The number on the document doesn't match the complainant's number exactly.
+- The document has no business logo or name.
+- The consent was given after the call the complaint is about.
+
+## Upload proof from the dashboard
+
+<Steps>
+  <Step title="Open the complaint">
+    Go to **Phone Numbers → UCC Complaints**. The tab shows how many complaints need action. Under **Needs action**, find the complaint by its reference or a number, and click **Upload proof**. To see the call, recording, transcript and history first, click the complaint to open its details.
+  </Step>
+  <Step title="Attach the document and enter the opt-in date">
+    Drop in the PDF, PNG or JPEG and enter **Date the customer opted in**. The form only accepts a date inside the accepted range.
+  </Step>
+  <Step title="Confirm and upload">
+    Tick both boxes to confirm the document shows your business logo or name and the complainant's number, then upload. weya sends the file straight to the telephony provider for review. weya doesn't keep a copy.
+  </Step>
+  <Step title="Watch for the result">
+    The complaint moves to **Telephony reviewing**. If the proof is accepted, it moves to **Accepted** and nothing more is needed. If it's rejected, it moves to **Rejected: new proof needed** and you get an email with the reason. Upload a corrected document before the same deadline.
+  </Step>
+</Steps>
+
+Anyone with view access to **Phone Numbers** can see complaints. Uploading proof needs edit access to Phone Numbers.
+
+## Complaint statuses
+
+| Status in the dashboard | API `status` | What to do |
+| --- | --- | --- |
+| **Needs proof** | `pending` | Upload proof before the deadline |
+| **Telephony reviewing** | `in_review` | Wait. You can't upload again while the proof is being reviewed |
+| **Rejected: new proof needed** | `rejected` | Read the reason and upload a corrected document before the same deadline |
+| **Accepted** | `accepted` | Nothing more to do |
+
+The **Proof due** column shows the days left, **Due today** or **Overdue**.
+
+## What happens if you don't answer
+
+These consequences come from TRAI's rules and are applied by the telecom operators, not by weya:
+
+| Situation | Consequence |
+| --- | --- |
+| One complaint with no valid proof by the deadline | Your calling identity is blocked for 15 days, so outbound calls from its numbers fail. Valid proof during the block lifts it. Without proof, the block can be made permanent after review. |
+| 5 or more complaints from different people within any 10 days | Calling is suspended at once, pending review of your proofs. If any proof isn't valid, it counts as a first violation and calling is barred for 15 days. |
+| Another 5 or more complaints within 10 days after a first violation | Your business is blacklisted for 1 year: every Indian operator disconnects your telecom resources, including SIP trunks, and you can't get new ones from any operator. |
+
+You can contest any of these actions with a representation, and appeal to TRAI.
+
+<Tip>
+  Make calls from the right number series to avoid complaints in the first place. Use **160-series** numbers for banking, insurance and financial (BFSI) service and transactional calls, and landline-series numbers for other service and transactional calls. A complaint about a call from the wrong series counts as UCC even if the customer opted in.
+</Tip>
+
+## Handle complaints through the API
+
+To track complaints in your own systems, use the UCC API with your workspace API key:
+
+<CardGroup cols={2}>
+  <Card title="List UCC complaints" icon="list" href="/api-reference/UCC/getUccComplaints">
+    Complaints that need action, are in review or are closed.
+  </Card>
+  <Card title="Get complaint summary" icon="bell" href="/api-reference/UCC/getUccSummary">
+    Counts of open, overdue and due-soon complaints.
+  </Card>
+  <Card title="Get a complaint" icon="file-magnifying-glass" href="/api-reference/UCC/getUccComplaintById">
+    The call, opt-in date range, uploads and timeline.
+  </Card>
+  <Card title="Submit opt-in proof" icon="upload" href="/api-reference/UCC/submitUccProof">
+    Upload the proof document for a complaint.
+  </Card>
+</CardGroup>
+
+A simple setup is to call **Get complaint summary** once a day and raise an alert in your own tools whenever `actionable` is above 0.
+
+## FAQ
+
+<AccordionGroup>
+  <Accordion title="Can I call the complainant again once my proof is accepted?">
+    weya leaves the complainant on your Do Not Call list. Before calling them again, make sure you have fresh consent, and remove them from your Do Not Call list yourself.
+  </Accordion>
+  <Accordion title="The complaint shows no call. Can I still answer it?">
+    Yes. Some complaints arrive without a call ID, so weya matches them by your calling number instead. Upload proof the same way.
+  </Accordion>
+  <Accordion title="My upload failed. Does the deadline change?">
+    No. A failed upload shows **Upload failed** with the reason. Fix the problem and upload again before the deadline.
+  </Accordion>
+  <Accordion title="Can weya upload the proof for us?">
+    Yes. weya support can upload a document on your behalf. It shows as **Uploaded by Weya** in the complaint's history. You still need to supply a valid consent record.
+  </Accordion>
+</AccordionGroup>
